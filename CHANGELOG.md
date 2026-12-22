@@ -8,7 +8,13 @@ Released on 2026-12-22
 
 ### Fixed
 
-- **camera:** center iOS overlays over recognized text in live previews and photos
+- **camera:** center iOS overlays on recognized text (#12)
+
+> - fix(camera): center iOS overlays on recognized text
+>
+> Match the preview and OCR frame orientation and use the same bounds for live previews and photos. Cover the source text with the label and check both paths with a rendering regression test.
+>
+> Bump the shared library version to 0.5.2.
 
 ## 0.5.1
 
