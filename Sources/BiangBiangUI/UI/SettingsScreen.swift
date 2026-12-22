@@ -297,9 +297,9 @@
 
             guard
                 let encodedSubject = subject
-                .addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
+                    .addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
                 let encodedBody = body
-                .addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
+                    .addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
                 let url = URL(
                     string: "mailto:\(ctx.config.branding.supportEmail)"
                         + "?subject=\(encodedSubject)&body=\(encodedBody)"
