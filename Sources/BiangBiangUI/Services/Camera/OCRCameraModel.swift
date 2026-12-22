@@ -275,6 +275,15 @@
             {
                 connection.videoRotationAngle = 0
             }
+            alignOCRWithPreview()
+        }
+
+        /// The preview and data connections can become available in either order.
+        private func alignOCRWithPreview() {
+            guard let angle = previewLayer?.connection?.videoRotationAngle,
+                  let connection = videoOutput.connection(with: .video),
+                  connection.isVideoRotationAngleSupported(angle) else { return }
+            connection.videoRotationAngle = angle
         }
 
         @discardableResult
@@ -359,6 +368,7 @@
             // leaves the camera in a broken state on the second visit.
             if !isConfigured {
                 configureSession()
+                alignOCRWithPreview()
                 isConfigured = true
             }
             await startCaptureSession()
@@ -489,9 +499,7 @@
         /// and avoids the per-frame allocation cost of `CIContext()`.
         nonisolated static let ciContext = CIContext()
 
-        /// Builds a still `CGImage` from a live camera frame. The resulting
-        /// image is in the sensor's native pixel space, matching the
-        /// coordinate space `OCRService` returns boxes in.
+        /// The video output delivers pixels in preview orientation before OCR.
         nonisolated static func cgImage(from pixelBuffer: CVPixelBuffer) -> CGImage? {
             let ci = CIImage(cvPixelBuffer: pixelBuffer)
             return Self.ciContext.createCGImage(ci, from: ci.extent)

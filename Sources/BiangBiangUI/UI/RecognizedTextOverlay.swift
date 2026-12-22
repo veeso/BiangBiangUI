@@ -12,14 +12,9 @@
 //      with `ctx.activeVariant?.id ?? ""`, replacing the reference's Cantonese/
 //      Mandarin `HistoryVariant` enum (which is app-specific).
 //    • Font scaling, toast wiring — verbatim from reference.
-//    • Coordinate conversion: rewritten for the OCRService seam. Boxes now
-//      arrive in source-image pixel space (top-left origin); the live-preview
-//      path normalises back to Vision's metadata rect so the visible
-//      placement is identical to the pre-seam behaviour.
 //
 
 #if canImport(UIKit)
-    import AVFoundation
     import SwiftUI
     import UIKit
 
@@ -30,9 +25,7 @@
     /// - Long-press: saves the entry to history via `ctx.settings.addHistory` and
     ///   shows the global saved toast.
     ///
-    /// Coordinate conversion (`pixelRectToViewRect` / `aspectFitRect`) maps
-    /// `OCRService` pixel-space boxes onto the view; the live-preview branch
-    /// preserves the pre-seam `layerRectConverted` placement exactly.
+    /// The live preview and still image both aspect-fit the OCR frame in the camera pane.
     public struct RecognizedTextOverlay: View {
         @Environment(BiangBiangContext.self) private var ctx
         @State private var isCopied = false
@@ -46,8 +39,6 @@
 
         private static let minFontSize: CGFloat = 12
         private static let minTapTarget: CGFloat = 44
-        private static let edgeInset: CGFloat = 4
-        private static let pillGap: CGFloat = 2
 
         public init(
             cameraModel: OCRCameraModel,
@@ -64,7 +55,7 @@
         }
 
         public var body: some View {
-            let frame = pixelRectToViewRect(boundingBox.pixelRect, in: viewSize)
+            let frame = aspectFitRect(boundingBox.pixelRect, imageSize: cameraModel.lastImagePixelSize, in: viewSize)
             let textToDisplay = cameraModel.showTransliteration ? transliteration : original
             let scaleRatio =
                 cameraModel.showTransliteration
@@ -74,20 +65,9 @@
             )
             let fontSize = max(Self.minFontSize, frame.height * scaleFactor)
 
-            let estimatedHeight = max(Self.minTapTarget, fontSize + 12)
-            let pillHeight =
-                measuredSize.height > 0 ? measuredSize.height : estimatedHeight
-            let pillWidth =
-                measuredSize.width > 0
-                    ? measuredSize.width
-                    : max(Self.minTapTarget, frame.width)
-
-            let desiredX = frame.midX
-            let desiredY = frame.minY - pillHeight * 0.5 - Self.pillGap
-            let position = clampPosition(
-                CGPoint(x: desiredX, y: desiredY),
-                size: CGSize(width: pillWidth, height: pillHeight),
-                in: viewSize
+            let position = CGPoint(
+                x: clampedCenter(frame.midX, length: measuredSize.width, limit: viewSize.width),
+                y: clampedCenter(frame.midY, length: measuredSize.height, limit: viewSize.height)
             )
 
             Button {
@@ -106,11 +86,12 @@
                             .transition(.scale.combined(with: .opacity))
                     }
                 }
+                .frame(minWidth: frame.width, minHeight: frame.height)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
                 .background(
                     RoundedRectangle(cornerRadius: AppDesign.cornerRadiusCompact)
-                        .fill(.regularMaterial)
+                        .fill(Color(uiColor: .systemBackground))
                         .shadow(
                             color: .black.opacity(0.25),
                             radius: 2,
@@ -169,28 +150,9 @@
             }
         }
 
-        // MARK: - Helpers (verbatim from reference)
-
-        private func clampPosition(
-            _ point: CGPoint,
-            size: CGSize,
-            in container: CGSize
-        ) -> CGPoint {
-            guard size.width > 0, size.height > 0,
-                  container.width > size.width,
-                  container.height > size.height
-            else { return point }
-            let halfW = size.width * 0.5
-            let halfH = size.height * 0.5
-            let x = min(
-                max(point.x, halfW + Self.edgeInset),
-                container.width - halfW - Self.edgeInset
-            )
-            let y = min(
-                max(point.y, halfH + Self.edgeInset),
-                container.height - halfH - Self.edgeInset
-            )
-            return CGPoint(x: x, y: y)
+        private func clampedCenter(_ center: CGFloat, length: CGFloat, limit: CGFloat) -> CGFloat {
+            let half = min(length, limit) / 2
+            return min(max(center, half), limit - half)
         }
 
         private func copy(_ text: String) {
@@ -211,51 +173,6 @@
         }
 
         // MARK: - Pixel-rect → view coordinate conversion
-
-        /// Convert an `OCRService` box (source-image pixel space, top-left
-        /// origin) to a view-space rect.
-        ///
-        /// Two display contexts, mirroring the pre-seam behaviour:
-        /// - Captured/gallery still: the image is shown `scaledToFit`, so the
-        ///   box is mapped onto that aspect-fit rect using the source image's
-        ///   pixel size.
-        /// - Live preview: `AVCaptureVideoPreviewLayer` owns the sensor→view
-        ///   transform. We normalise `pixelRect` back to Vision's metadata
-        ///   rect (0–1, bottom-left) and feed the *unchanged*
-        ///   `layerRectConverted(fromMetadataOutputRect:)` + x-flip path, so
-        ///   the visible placement is identical to before the OCRService seam.
-        private func pixelRectToViewRect(_ rect: CGRect, in size: CGSize) -> CGRect {
-            let imageSize = cameraModel.lastImagePixelSize
-            guard imageSize.width > 0, imageSize.height > 0 else { return .zero }
-
-            if cameraModel.capturedImage != nil {
-                return aspectFitRect(rect, imageSize: imageSize, in: size)
-            }
-
-            if let previewLayer = cameraModel.previewLayer {
-                // Invert DefaultOCRService.pixelRect(fromVisionNormalized:):
-                // pixel (top-left) → Vision metadata rect (0–1, bottom-left).
-                let nW = rect.width / imageSize.width
-                let nH = rect.height / imageSize.height
-                let nX = rect.minX / imageSize.width
-                let nY = 1 - rect.minY / imageSize.height - nH
-                let normalized = CGRect(x: nX, y: nY, width: nW, height: nH)
-
-                let videoRect = previewLayer.layerRectConverted(
-                    fromMetadataOutputRect: normalized
-                )
-                let flippedX = size.width - videoRect.origin.x - videoRect.width
-                return CGRect(
-                    x: flippedX,
-                    y: videoRect.origin.y,
-                    width: videoRect.width,
-                    height: videoRect.height
-                )
-            }
-
-            // Fallback when preview layer is unavailable: aspect-fit map.
-            return aspectFitRect(rect, imageSize: imageSize, in: size)
-        }
 
         /// Map a pixel-space rect (top-left origin) onto the `scaledToFit`
         /// display rect of an image of `imageSize` inside `viewSize`. No

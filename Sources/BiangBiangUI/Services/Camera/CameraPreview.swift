@@ -11,8 +11,7 @@
     /// SwiftUI wrapper that renders the live camera preview.
     ///
     /// The container keeps the preview layer sized to its laid-out bounds.
-    /// Attaching the layer to `OCRCameraModel` lets its rotation coordinator
-    /// keep preview and capture orientation aligned.
+    /// `OCRCameraModel` matches the OCR output rotation to this layer.
     public struct CameraPreview: UIViewRepresentable {
         public let session: AVCaptureSession
         public let cameraModel: OCRCameraModel

@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.5.2
+
+Released on 2026-12-22
+
+### Fixed
+
+- **camera:** center iOS overlays over recognized text in live previews and photos
+
 ## 0.5.1
 
 Released on 2026-10-28
