@@ -11,7 +11,7 @@ screen and owns History, the rate-app prompt, TTS, and the OCR/Vision pipeline.
 ### iOS (Swift Package Manager)
 
 ```swift
-.package(url: "https://github.com/veeso/BiangBiangUI", from: "0.5.1")
+.package(url: "https://github.com/veeso/BiangBiangUI", from: "0.5.2")
 ```
 
 ```swift
@@ -28,7 +28,7 @@ maven(url = "https://jitpack.io")
 ```
 
 ```kotlin
-implementation("com.github.veeso:BiangBiangUI:v0.5.1")
+implementation("com.github.veeso:BiangBiangUI:v0.5.2")
 ```
 
 ```kotlin

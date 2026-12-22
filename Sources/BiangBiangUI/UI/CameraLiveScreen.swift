@@ -67,7 +67,6 @@
                                 session: cameraModel.session,
                                 cameraModel: cameraModel
                             )
-                            .ignoresSafeArea()
 
                             if let image = cameraModel.capturedImage {
                                 Image(uiImage: image)
